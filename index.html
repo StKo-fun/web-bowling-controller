@@ -343,6 +343,15 @@
       .sb-frame.last-frame {
         width: 54px;
       }
+      .sb-frame-num {
+        font-size: 9px;
+        font-weight: 700;
+        color: #90caf9;
+        background: rgba(255, 255, 255, 0.06);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+        height: 13px;
+        line-height: 13px;
+      }
       .sb-frame-rolls {
         display: flex;
         border-bottom: 1px solid rgba(255, 255, 255, 0.12);
@@ -360,6 +369,7 @@
       }
       .sb-roll-strike { color: #ffe082; }
       .sb-roll-spare { color: #69f0ae; }
+      .sb-roll-gutter { color: #ff8a80; }
       .sb-frame-cum {
         font-size: 11px;
         font-weight: 800;
@@ -710,6 +720,7 @@
       let lastTurnSignature = '';
       let latestTurnState = {
         type: 'turn_state',
+        modeSelected: false,
         gameStarted: false,
         gameOver: false,
         totalFrames: 3,
@@ -719,6 +730,8 @@
         participatingPlayers: [1]
       };
       const playerConns = new Map();
+      const connLastSeen = new Map();
+      const connDisconnectHandlers = new Map();
 
       function ensureAudioContext() {
         if (!audioCtx) {
@@ -899,6 +912,7 @@
       function rollClass(val) {
         if (val === 'X') return 'sb-roll-strike';
         if (val === '/') return 'sb-roll-spare';
+        if (val === 'G') return 'sb-roll-gutter';
         return '';
       }
 
@@ -915,8 +929,10 @@
         document.getElementById('lobby-mode-pill').textContent = `${totalFrames}フレーム`;
         document.getElementById('hud-frame-badge').textContent = `FRAME ${state.currentFrame || 1}/${totalFrames}`;
         const activeP = state.activePlayer || 1;
+        const activeRoll = state.currentRoll || 1;
+        const isFinalBonusRoll = (state.currentFrame === totalFrames && activeRoll === 3);
         const activeBadge = document.getElementById('hud-active-player');
-        activeBadge.textContent = `P${activeP} ${state.currentRoll || 1}投目`;
+        activeBadge.textContent = isFinalBonusRoll ? `P${activeP} 3投目 (ボーナス)` : `P${activeP} ${activeRoll}投目`;
         activeBadge.className = 'p-dot p-col-' + activeP;
         document.getElementById('hud-pins-left').textContent = `残り ${state.standingPins ?? 10}本`;
 
@@ -940,6 +956,7 @@
           frames.forEach((f, idx) => {
             const isLast = (idx === frames.length - 1);
             framesHtml += `<div class="sb-frame${isLast ? ' last-frame' : ''}">`;
+            framesHtml += `<div class="sb-frame-num">${idx + 1}</div>`;
             framesHtml += `<div class="sb-frame-rolls">`;
             framesHtml += `<span class="sb-roll-cell ${rollClass(f.r1)}">${f.r1 || ''}</span>`;
             framesHtml += `<span class="sb-roll-cell ${rollClass(f.r2)}">${f.r2 || ''}</span>`;
@@ -974,11 +991,12 @@
 
         // Sync turn_state to smartphones
         const partNums = participating.map((p) => p.playerNumber);
-        const sig = `${!!state.gameStarted}|${!!state.gameOver}|${totalFrames}|${state.currentFrame}|${state.currentRoll}|${activeP}|${partNums.join(',')}`;
+        const sig = `${modeSelected}|${!!state.gameStarted}|${!!state.gameOver}|${totalFrames}|${state.currentFrame}|${state.currentRoll}|${activeP}|${partNums.join(',')}`;
         if (sig !== lastTurnSignature) {
           lastTurnSignature = sig;
           latestTurnState = {
             type: 'turn_state',
+            modeSelected: modeSelected,
             gameStarted: !!state.gameStarted,
             gameOver: !!state.gameOver,
             totalFrames: totalFrames,
@@ -1039,7 +1057,19 @@
         }
       }
 
+      setInterval(() => {
+        const now = Date.now();
+        connLastSeen.forEach((lastTs, conn) => {
+          if (now - lastTs > 15000) {
+            const disconnectFn = connDisconnectHandlers.get(conn);
+            if (disconnectFn) disconnectFn();
+          }
+        });
+      }, 3000);
+
       function handlePeerConnection(conn) {
+        connLastSeen.set(conn, Date.now());
+
         const registerPlayer = (pNum) => {
           const slot = Math.max(1, Math.min(4, parseInt(pNum, 10) || 1));
           const prev = playerConns.get(conn);
@@ -1055,6 +1085,8 @@
         };
 
         const markDisconnected = () => {
+          connLastSeen.delete(conn);
+          connDisconnectHandlers.delete(conn);
           if (!playerConns.has(conn)) return;
           const slot = playerConns.get(conn);
           playerConns.delete(conn);
@@ -1062,16 +1094,29 @@
           playerConns.forEach((v) => { if (v === slot) stillUsed = true; });
           if (!stillUsed) {
             setSlotVisual(slot, false);
+            showToast(slot === 1
+              ? 'プレイヤー1 が切断されたためタイトルに戻ります'
+              : `プレイヤー${slot} が切断しました`);
             if (window.unityInstance) {
               window.unityInstance.SendMessage('BowlingManager', 'OnControllerMessage', JSON.stringify({ type: 'player_leave', player: slot }));
             }
           }
         };
 
+        connDisconnectHandlers.set(conn, markDisconnected);
+
         conn.on('data', (data) => {
+          connLastSeen.set(conn, Date.now());
           let parsed = data;
           if (typeof data === 'string') {
             try { parsed = JSON.parse(data); } catch (_) { parsed = null; }
+          }
+          if (parsed && parsed.type === 'ping') {
+            return;
+          }
+          if (parsed && parsed.type === 'player_leave') {
+            markDisconnected();
+            return;
           }
           if (parsed && parsed.player) registerPlayer(parsed.player);
           if (window.unityInstance) {
@@ -1083,10 +1128,16 @@
         conn.on('error', markDisconnected);
 
         if (conn.peerConnection) {
-          conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
-            const st = conn.peerConnection.iceConnectionState;
-            if (st === 'disconnected' || st === 'failed' || st === 'closed') markDisconnected();
-          });
+          const onStateChange = () => {
+            const ice = conn.peerConnection.iceConnectionState;
+            const cs = conn.peerConnection.connectionState;
+            if (ice === 'disconnected' || ice === 'failed' || ice === 'closed' ||
+                cs === 'disconnected' || cs === 'failed' || cs === 'closed') {
+              markDisconnected();
+            }
+          };
+          conn.peerConnection.addEventListener('iceconnectionstatechange', onStateChange);
+          conn.peerConnection.addEventListener('connectionstatechange', onStateChange);
         }
       }
 

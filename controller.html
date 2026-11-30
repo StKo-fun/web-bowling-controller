@@ -320,6 +320,8 @@
     let lastAimSent = 0;
     let lastDetentIndex = 0;
     let conn = null;
+    let heartbeatTimer = null;
+    let leaveNotified = false;
     let isHolding = false;
     let isMyTurn = (playerSlot === 1);
     let currentGameStarted = false;
@@ -396,15 +398,32 @@
         return;
       }
 
-      currentGameStarted = !!turnState.gameStarted;
-      modeCard.style.display = (playerSlot === 1 && !currentGameStarted) ? 'block' : 'none';
       if (turnState.totalFrames === 3 || turnState.totalFrames === 10) {
         selectedFrameCount = turnState.totalFrames;
         updateModeButtonsUI();
       }
 
+      if (turnState.modeSelected === false) {
+        isHolding = false;
+        releaseSent = false;
+        bowlEl.classList.remove('active');
+        currentGameStarted = false;
+        modeCard.style.display = (playerSlot === 1) ? 'block' : 'none';
+        isMyTurn = (playerSlot === 1);
+        turnEl.textContent = (playerSlot === 1) ? 'タイトル画面（モード選択）' : 'タイトル画面（P1の開始待ち）';
+        turnEl.style.color = (playerSlot === 1) ? '#ffe082' : '#90a4ae';
+        bowlEl.classList.toggle('turn-wait', !isMyTurn);
+        return;
+      }
+
+      currentGameStarted = !!turnState.gameStarted;
+      modeCard.style.display = (playerSlot === 1 && !currentGameStarted) ? 'block' : 'none';
+
       const participating = !Array.isArray(turnState.participatingPlayers) || turnState.participatingPlayers.includes(playerSlot);
-      const frameTag = `F${turnState.currentFrame || 1}/${turnState.totalFrames || 3} ${turnState.currentRoll || 1}投目 ・ `;
+      const rollNum = turnState.currentRoll || 1;
+      const isFinalBonus = (turnState.currentFrame === turnState.totalFrames && rollNum === 3);
+      const rollLabel = isFinalBonus ? '3投目(ボーナス)' : `${rollNum}投目`;
+      const frameTag = `F${turnState.currentFrame || 1}/${turnState.totalFrames || 3} ${rollLabel} ・ `;
 
       if (turnState.gameOver) {
         isMyTurn = false;
@@ -729,6 +748,13 @@
       peer.on('open', () => {
         conn = peer.connect(pcId);
         conn.on('open', () => {
+          leaveNotified = false;
+          if (heartbeatTimer) clearInterval(heartbeatTimer);
+          heartbeatTimer = setInterval(() => {
+            if (conn && conn.open) {
+              try { conn.send(JSON.stringify({ type: 'ping', player: playerSlot })); } catch (_) {}
+            }
+          }, 4000);
           conn.send(JSON.stringify({ type: 'player_join', player: playerSlot }));
           updateTurnUI(null);
           document.getElementById('status').textContent = (playerSlot === 1)
@@ -749,6 +775,10 @@
           } catch (_) {}
         });
         conn.on('close', () => {
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
           document.getElementById('status').textContent = '接続が切れました';
           document.getElementById('turnText').textContent = '切断中';
         });
@@ -845,14 +875,23 @@
       }
     });
 
-    window.addEventListener('beforeunload', () => {
+    function notifyLeaveAndClose() {
+      if (leaveNotified) return;
+      leaveNotified = true;
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
       if (conn && conn.open) {
         try {
           conn.send(JSON.stringify({ type: 'player_leave', player: playerSlot }));
           conn.close();
         } catch (_) {}
       }
-    });
+    }
+
+    window.addEventListener('beforeunload', notifyLeaveAndClose);
+    window.addEventListener('pagehide', notifyLeaveAndClose);
   </script>
 </body>
 </html>
