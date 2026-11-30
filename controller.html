@@ -688,7 +688,7 @@
       const gyroPower = maxForwardSpeed * 0.038;
       const accelPower = maxAccel * 1.15;
       const throwPower = Math.min(35, Math.max(8.5, gyroPower, accelPower));
-      const spin = Math.max(-1, Math.min(1, -currentTwist / 42));
+      const spin = Math.max(-1, Math.min(1, currentTwist / 42));
 
       const payload = {
         type: 'throw',
