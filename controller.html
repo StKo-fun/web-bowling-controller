@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Bowling Controller</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="peer-config.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body, button {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+      padding: 14px;
+      touch-action: none;
+      background: radial-gradient(circle at top, #121d38 0%, #070b18 100%);
+      color: #fff;
+      margin: 0;
+      min-height: 100vh;
+    }
+    input, button {
+      font-size: 16px;
+      padding: 10px;
+      width: 100%;
+      margin-top: 8px;
+      border-radius: 10px;
+    }
+    input {
+      background: #10192e;
+      color: #fff;
+      border: 1px solid #2b3f6b;
+    }
+    #connectRow { display: flex; gap: 8px; align-items: stretch; }
+    #connectRow input { flex: 1; margin-top: 0; }
+    #playerBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(38, 224, 255, 0.25);
+    }
+    #playerBadge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: #fff;
+      background: #1976d2;
+    }
+    #turnText {
+      font-size: 12px;
+      font-weight: bold;
+      color: #80e5ff;
+      text-align: right;
+    }
+    #connectBtn {
+      width: auto;
+      min-width: 120px;
+      margin-top: 0;
+      background: linear-gradient(135deg, #00b0ff, #1565c0);
+      color: #fff;
+      border: none;
+      font-weight: bold;
+    }
+    #status {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #cfd8dc;
+    }
+
+    .card {
+      margin-top: 10px;
+      background: rgba(14, 22, 44, 0.92);
+      border: 1px solid rgba(38, 224, 255, 0.24);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+
+    #modeCard { display: none; }
+    #modeTitle { font-size: 12px; font-weight: bold; color: #ffe082; margin-bottom: 6px; text-align: center; }
+    #modeRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modeBtn {
+      margin-top: 0;
+      padding: 9px 0;
+      font-size: 14px;
+      font-weight: bold;
+      background: #14203d;
+      color: #cfd8dc;
+      border: 1.5px solid #2b4275;
+      border-radius: 9px;
+    }
+    .modeBtn.active {
+      background: linear-gradient(135deg, #0091ea, #00b8d4);
+      color: #fff;
+      border-color: #ffe082;
+      box-shadow: 0 0 10px rgba(38, 224, 255, 0.45);
+    }
+
+    /* Standing Position Slider */
+    .posHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: bold;
+      color: #80e5ff;
+      margin-bottom: 6px;
+    }
+    #posReadout {
+      color: #ffe082;
+      font-size: 13px;
+    }
+    .posRow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #posSlider {
+      flex: 1;
+      margin-top: 0;
+      padding: 0;
+      accent-color: #26e0ff;
+      height: 30px;
+    }
+    #posCenterBtn {
+      width: auto;
+      margin-top: 0;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #1a2b52;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* Aim Dial */
+    #aimCard {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #aimDial {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #18294f 0%, #091124 74%, #1e3769 100%);
+      border: 3px solid #26e0ff;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.65), 0 0 12px rgba(38, 224, 255, 0.25);
+      flex-shrink: 0;
+      touch-action: none;
+    }
+    #aimDial::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255,255,255,0.22);
+      pointer-events: none;
+    }
+    #dialNeedle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 44px;
+      margin-left: -3px;
+      margin-top: -44px;
+      transform-origin: 50% 100%;
+      background: linear-gradient(180deg, #ffe082 0%, #ffb300 100%);
+      border-radius: 4px;
+      pointer-events: none;
+      box-shadow: 0 0 6px rgba(255, 224, 130, 0.6);
+    }
+    #dialKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      margin-left: -9px;
+      margin-top: -9px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid #0091ea;
+      pointer-events: none;
+    }
+    .dialLabelL, .dialLabelR {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: #90a4ae;
+      font-weight: bold;
+      pointer-events: none;
+    }
+    .dialLabelL { left: 7px; }
+    .dialLabelR { right: 7px; }
+    #aimMeta { flex: 1; }
+    #aimTitle { font-size: 12px; color: #80e5ff; font-weight: bold; }
+    #aimReadout { font-size: 20px; font-weight: bold; color: #ffe082; margin-top: 3px; }
+    #aimHint { font-size: 11px; color: #9fb4cc; margin-top: 2px; }
+    #aimCenterBtn {
+      margin-top: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      background: #1a2b52;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    #bowlBtn {
+      height: 170px;
+      background: linear-gradient(180deg, #0091ea 0%, #01579b 100%);
+      color: #fff;
+      border: 2px solid #40c4ff;
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 12px;
+      box-shadow: 0 4px 18px rgba(0, 176, 255, 0.42);
+      line-height: 1.4;
+    }
+    #bowlBtn.active {
+      background: linear-gradient(180deg, #ff6d00 0%, #e65100 100%);
+      border-color: #ffe082;
+      box-shadow: 0 4px 20px rgba(255, 145, 0, 0.55);
+    }
+    #bowlBtn.turn-wait {
+      opacity: 0.42;
+      filter: grayscale(0.55);
+      border-color: #546e7a;
+    }
+    #resetBtn {
+      background: #b71c1c;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      margin-top: 10px;
+      font-size: 14px;
+      padding: 9px;
+    }
+  </style>
+</head>
+<body>
+  <div id="playerBar">
+    <span id="playerBadge">プレイヤー 1</span>
+    <span id="turnText">接続待ち</span>
+  </div>
+  <div id="connectRow">
+    <input id="roomId" type="text" placeholder="PC画面の接続ID">
+    <button id="connectBtn">センサー接続</button>
+  </div>
+  <div id="status">未接続（QR読込後に「センサー接続」をタップ）</div>
+
+  <div class="card" id="modeCard">
+    <div id="modeTitle">ゲーム数（プレイヤー1が選択）</div>
+    <div id="modeRow">
+      <button id="mode3Btn" class="modeBtn active" type="button" data-frames="3">3フレーム</button>
+      <button id="mode10Btn" class="modeBtn" type="button" data-frames="10">10フレーム</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="posHead">
+      <span>立ち位置（レーン左右）</span>
+      <span id="posReadout">中央 0 cm</span>
+    </div>
+    <div class="posRow">
+      <input id="posSlider" type="range" min="-42" max="42" step="1" value="0">
+      <button id="posCenterBtn" type="button">中央</button>
+    </div>
+  </div>
+
+  <div class="card" id="aimCard">
+    <div id="aimDial">
+      <span class="dialLabelL">左</span>
+      <span class="dialLabelR">右</span>
+      <div id="dialNeedle"></div>
+      <div id="dialKnob"></div>
+    </div>
+    <div id="aimMeta">
+      <div id="aimTitle">投げる方向（ダイヤル）</div>
+      <div id="aimReadout">まっすぐ 0°</div>
+      <div id="aimHint">手首をひねるとカーブがかかります</div>
+      <button id="aimCenterBtn" type="button">正面に戻す (0°)</button>
+    </div>
+  </div>
+
+  <button id="bowlBtn">押しながら後ろへ引いて<br>前に振ってリリース！</button>
+  <button id="resetBtn">ゲームを最初からやり直す</button>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const idFromUrl = params.get('i') || params.get('id');
+    const playerSlot = Math.max(1, Math.min(4, parseInt(params.get('p') || params.get('player') || '1', 10) || 1));
+    const PLAYER_COLORS = ['#1976d2', '#d84315', '#f9a825', '#7b1fa2'];
+    const PLAYER_TEXT_COLORS = ['#ffffff', '#ffffff', '#1a1200', '#ffffff'];
+
+    let selectedFrameCount = 3;
+    let posX = 0; // -0.42 .. +0.42
+    let dialAimDeg = 0; // -18 .. +18
+    let lastPosSent = 0;
+    let lastAimSent = 0;
+    let lastDetentIndex = 0;
+    let conn = null;
+    let isHolding = false;
+    let isMyTurn = (playerSlot === 1);
+    let currentGameStarted = false;
+    let sensorsBound = false;
+    let usingTouch = false;
+
+    // Sensor motion state
+    let latestAlpha = 0, latestBeta = 0, latestGamma = 0;
+    let R0 = null, RPrev = null;
+    let nSwing = { x: 1, y: 0, z: 0 };
+    let swingAngle = 0;
+    let peakBackswing = 0;
+    let maxAccel = 0;
+    let maxForwardSpeed = 0;
+    let currentTwist = 0;
+    let releaseSent = false;
+    let lastOrientTime = 0;
+    let lastPoseSent = 0;
+
+    const SEND_INTERVAL_MS = 33;
+
+    function vibrateMs(pattern) {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+    }
+
+    function applyPlayerBadge() {
+      const badge = document.getElementById('playerBadge');
+      const turnEl = document.getElementById('turnText');
+      const modeCard = document.getElementById('modeCard');
+      badge.textContent = `プレイヤー ${playerSlot}`;
+      badge.style.background = PLAYER_COLORS[playerSlot - 1];
+      badge.style.color = PLAYER_TEXT_COLORS[playerSlot - 1];
+      turnEl.textContent = (playerSlot === 1) ? '未接続 (P1)' : '未接続 (P1の開始後に交代)';
+      modeCard.style.display = (playerSlot === 1) ? 'block' : 'none';
+    }
+    applyPlayerBadge();
+
+    function updateModeButtonsUI() {
+      document.querySelectorAll('.modeBtn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.frames) === selectedFrameCount);
+      });
+    }
+
+    document.querySelectorAll('.modeBtn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (playerSlot !== 1 || currentGameStarted) return;
+        selectedFrameCount = Number(btn.dataset.frames) === 10 ? 10 : 3;
+        vibrateMs(16);
+        updateModeButtonsUI();
+        if (conn && conn.open) {
+          conn.send(JSON.stringify({
+            type: 'set_mode',
+            frameCount: selectedFrameCount,
+            player: playerSlot
+          }));
+        }
+        document.getElementById('status').textContent = `${selectedFrameCount}フレームモードで開始しました！`;
+      });
+    });
+
+    function updateTurnUI(turnState) {
+      const turnEl = document.getElementById('turnText');
+      const bowlEl = document.getElementById('bowlBtn');
+      const modeCard = document.getElementById('modeCard');
+      const wasMyTurn = isMyTurn;
+
+      if (!turnState) {
+        isMyTurn = (playerSlot === 1);
+        bowlEl.classList.toggle('turn-wait', !isMyTurn);
+        modeCard.style.display = (playerSlot === 1) ? 'block' : 'none';
+        turnEl.textContent = isMyTurn ? 'あなたのターン' : 'P1の開始待ち';
+        return;
+      }
+
+      currentGameStarted = !!turnState.gameStarted;
+      modeCard.style.display = (playerSlot === 1 && !currentGameStarted) ? 'block' : 'none';
+      if (turnState.totalFrames === 3 || turnState.totalFrames === 10) {
+        selectedFrameCount = turnState.totalFrames;
+        updateModeButtonsUI();
+      }
+
+      const participating = !Array.isArray(turnState.participatingPlayers) || turnState.participatingPlayers.includes(playerSlot);
+      const frameTag = `F${turnState.currentFrame || 1}/${turnState.totalFrames || 3} ${turnState.currentRoll || 1}投目 ・ `;
+
+      if (turnState.gameOver) {
+        isMyTurn = false;
+        turnEl.textContent = 'ゲーム終了！結果表示中';
+        turnEl.style.color = '#ffe082';
+      } else if (currentGameStarted && !participating) {
+        isMyTurn = false;
+        turnEl.textContent = '観戦中（参加確定済み）';
+        turnEl.style.color = '#90a4ae';
+      } else {
+        isMyTurn = (turnState.activePlayer === playerSlot);
+        if (isMyTurn) {
+          turnEl.textContent = `${frameTag}あなたのターン！`;
+          turnEl.style.color = '#ffe082';
+          if (!wasMyTurn && currentGameStarted) {
+            vibrateMs([30, 50, 30]);
+          }
+        } else {
+          turnEl.textContent = `${frameTag}P${turnState.activePlayer} 投球中`;
+          turnEl.style.color = '#b0bec5';
+        }
+      }
+
+      bowlEl.classList.toggle('turn-wait', !isMyTurn);
+    }
+
+    // --- Standing Position Slider (-42..+42 cm) ---
+    const posSlider = document.getElementById('posSlider');
+    const posReadout = document.getElementById('posReadout');
+
+    function renderPosition() {
+      const cm = Math.round(posX * 100);
+      if (cm === 0) posReadout.textContent = '中央 0 cm';
+      else if (cm > 0) posReadout.textContent = `右 +${cm} cm`;
+      else posReadout.textContent = `左 ${cm} cm`;
+    }
+
+    function sendPosition(force = false) {
+      if (!conn || !conn.open) return;
+      const now = performance.now();
+      if (!force && now - lastPosSent < SEND_INTERVAL_MS) return;
+      lastPosSent = now;
+      conn.send(JSON.stringify({
+        type: 'set_position',
+        posX: posX,
+        player: playerSlot
+      }));
+    }
+
+    posSlider.addEventListener('input', () => {
+      if (isHolding) return;
+      posX = Number(posSlider.value) / 100;
+      renderPosition();
+      sendPosition(false);
+    });
+    posSlider.addEventListener('change', () => sendPosition(true));
+
+    document.getElementById('posCenterBtn').addEventListener('click', () => {
+      vibrateMs(14);
+      posSlider.value = '0';
+      posX = 0;
+      renderPosition();
+      sendPosition(true);
+    });
+    renderPosition();
+
+    // --- Rotary Aim Dial (-18 .. +18 deg) ---
+    const aimDial = document.getElementById('aimDial');
+    const dialNeedle = document.getElementById('dialNeedle');
+    const aimReadout = document.getElementById('aimReadout');
+    let dialDragging = false, dialPrevAngle = 0, dialPrevX = 0;
+
+    function renderAimDial() {
+      dialNeedle.style.transform = `rotate(${dialAimDeg * 2.5}deg)`;
+      const r = Math.round(dialAimDeg);
+      if (r === 0) aimReadout.textContent = 'まっすぐ 0°';
+      else if (r > 0) aimReadout.textContent = `右 +${r}°`;
+      else aimReadout.textContent = `左 ${r}°`;
+    }
+
+    function sendAim(force = false) {
+      if (!conn || !conn.open) return;
+      const now = performance.now();
+      if (!force && now - lastAimSent < SEND_INTERVAL_MS) return;
+      lastAimSent = now;
+      conn.send(JSON.stringify({
+        type: 'set_aim',
+        aim: dialAimDeg,
+        player: playerSlot
+      }));
+    }
+
+    function setDialAim(deg, force = false) {
+      dialAimDeg = Math.max(-18, Math.min(18, deg));
+      const detent = Math.round(dialAimDeg / 2);
+      if (detent !== lastDetentIndex) {
+        vibrateMs(detent === 0 ? 20 : 10);
+        lastDetentIndex = detent;
+      }
+      renderAimDial();
+      sendAim(force);
+    }
+
+    function getPointerPos(e) {
+      if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function getDialAngle(cx0, cy0) {
+      const rect = aimDial.getBoundingClientRect();
+      const dx = cx0 - (rect.left + rect.width * 0.5);
+      const dy = cy0 - (rect.top + rect.height * 0.5);
+      return { dist: Math.hypot(dx, dy), angleDeg: Math.atan2(dx, -dy) * 180 / Math.PI };
+    }
+
+    function startDialDrag(e) {
+      if (isHolding) return;
+      e.preventDefault();
+      const p = getPointerPos(e);
+      const info = getDialAngle(p.x, p.y);
+      dialDragging = true;
+      dialPrevAngle = info.angleDeg;
+      dialPrevX = p.x;
+    }
+
+    function moveDialDrag(e) {
+      if (!dialDragging) return;
+      e.preventDefault();
+      const p = getPointerPos(e);
+      const info = getDialAngle(p.x, p.y);
+      if (info.dist >= 14) {
+        let delta = info.angleDeg - dialPrevAngle;
+        while (delta > 180) delta -= 360;
+        while (delta < -180) delta += 360;
+        setDialAim(dialAimDeg + delta * 0.45, false);
+      } else {
+        setDialAim(dialAimDeg + (p.x - dialPrevX) * 0.30, false);
+      }
+      dialPrevAngle = info.angleDeg;
+      dialPrevX = p.x;
+    }
+
+    function endDialDrag() {
+      if (!dialDragging) return;
+      dialDragging = false;
+      sendAim(true);
+    }
+
+    aimDial.addEventListener('touchstart', startDialDrag, { passive: false });
+    window.addEventListener('touchmove', moveDialDrag, { passive: false });
+    window.addEventListener('touchend', endDialDrag);
+    window.addEventListener('touchcancel', endDialDrag);
+    aimDial.addEventListener('mousedown', startDialDrag);
+    window.addEventListener('mousemove', moveDialDrag);
+    window.addEventListener('mouseup', endDialDrag);
+
+    document.getElementById('aimCenterBtn').addEventListener('click', () => {
+      vibrateMs(16);
+      lastDetentIndex = 0;
+      setDialAim(0, true);
+    });
+    renderAimDial();
+
+    // W3C DeviceOrientation matrix math
+    function orientationMatrix(alphaDeg, betaDeg, gammaDeg) {
+      const r = Math.PI / 180;
+      const a = alphaDeg * r, b = betaDeg * r, g = gammaDeg * r;
+      const cZ = Math.cos(a), sZ = Math.sin(a);
+      const cX = Math.cos(b), sX = Math.sin(b);
+      const cY = Math.cos(g), sY = Math.sin(g);
+      return [
+        [cZ * cY - sZ * sX * sY, -cX * sZ, cZ * sY + sZ * sX * cY],
+        [cY * sZ + cZ * sX * sY,  cZ * cX, sZ * sY - cZ * sX * cY],
+        [-cX * sY,                sX,      cX * cY]
+      ];
+    }
+
+    function mulABt(A, B) {
+      const out = [[0,0,0],[0,0,0],[0,0,0]];
+      for (let i = 0; i < 3; i++)
+        for (let j = 0; j < 3; j++)
+          out[i][j] = A[i][0]*B[j][0] + A[i][1]*B[j][1] + A[i][2]*B[j][2];
+      return out;
+    }
+
+    function mulAtB(A, B) {
+      const out = [[0,0,0],[0,0,0],[0,0,0]];
+      for (let i = 0; i < 3; i++)
+        for (let j = 0; j < 3; j++)
+          out[i][j] = A[0][i]*B[0][j] + A[1][i]*B[1][j] + A[2][i]*B[2][j];
+      return out;
+    }
+
+    function matrixToQuat(m) {
+      const trace = m[0][0] + m[1][1] + m[2][2];
+      let qx, qy, qz, qw;
+      if (trace > 0) {
+        const s = 2 * Math.sqrt(trace + 1);
+        qw = 0.25 * s; qx = (m[2][1]-m[1][2])/s; qy = (m[0][2]-m[2][0])/s; qz = (m[1][0]-m[0][1])/s;
+      } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const s = 2 * Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2]);
+        qw = (m[2][1]-m[1][2])/s; qx = 0.25*s; qy = (m[0][1]+m[1][0])/s; qz = (m[0][2]+m[2][0])/s;
+      } else if (m[1][1] > m[2][2]) {
+        const s = 2 * Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2]);
+        qw = (m[0][2]-m[2][0])/s; qx = (m[0][1]+m[1][0])/s; qy = 0.25*s; qz = (m[1][2]+m[2][1])/s;
+      } else {
+        const s = 2 * Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1]);
+        qw = (m[1][0]-m[0][1])/s; qx = (m[0][2]+m[2][0])/s; qy = (m[1][2]+m[2][1])/s; qz = 0.25*s;
+      }
+      return { x: qx, y: qy, z: qz, w: qw };
+    }
+
+    function sendMotion(force = false) {
+      if (!conn || !conn.open) return;
+      const now = performance.now();
+      if (!force && now - lastPoseSent < SEND_INTERVAL_MS) return;
+      lastPoseSent = now;
+      conn.send(JSON.stringify({
+        type: 'motion',
+        swingAngle: swingAngle,
+        isSwinging: isHolding,
+        player: playerSlot
+      }));
+    }
+
+    const bowlBtn = document.getElementById('bowlBtn');
+
+    function startHold() {
+      if (isHolding) return;
+      if (!isMyTurn) {
+        vibrateMs(40);
+        document.getElementById('status').textContent = '他のプレイヤーの投球中です。順番をお待ちください';
+        return;
+      }
+      isHolding = true;
+      bowlBtn.classList.add('active');
+
+      R0 = orientationMatrix(latestAlpha, latestBeta, latestGamma);
+      RPrev = R0;
+
+      // Phone's local X axis in world space (pitch axis for underhand bowling swing)
+      let rx = R0[0][0], ry = R0[1][0], rz = R0[2][0];
+      const len = Math.hypot(rx, ry, rz) || 1;
+      nSwing = { x: rx / len, y: ry / len, z: rz / len };
+
+      swingAngle = 0;
+      peakBackswing = 0;
+      maxAccel = 0;
+      maxForwardSpeed = 0;
+      currentTwist = 0;
+      releaseSent = false;
+      lastOrientTime = performance.now();
+
+      sendMotion(true);
+      document.getElementById('status').textContent = '構えOK！後ろに引いて前に振り出してリリース！';
+    }
+
+    function endHold() {
+      if (!isHolding) return;
+      isHolding = false;
+      bowlBtn.classList.remove('active');
+
+      // Fallback release if user swung forward cleanly without crossing threshold, or just release on button up if backswung enough
+      if (!releaseSent && peakBackswing >= 18) {
+        triggerThrowRelease();
+      } else if (!releaseSent) {
+        swingAngle = 0;
+        sendMotion(true);
+        document.getElementById('status').textContent = 'キャンセル（押したまま後ろへ引いて前へ振ってください）';
+      } else {
+        swingAngle = 0;
+        sendMotion(true);
+      }
+    }
+
+    function triggerThrowRelease() {
+      if (releaseSent) return;
+      releaseSent = true;
+      vibrateMs([55, 25, 85]);
+
+      const gyroPower = maxForwardSpeed * 0.038;
+      const accelPower = maxAccel * 1.15;
+      const throwPower = Math.min(35, Math.max(8.5, gyroPower, accelPower));
+      const spin = Math.max(-1, Math.min(1, -currentTwist / 42));
+
+      const payload = {
+        type: 'throw',
+        power: throwPower,
+        aim: dialAimDeg,
+        spin: spin,
+        player: playerSlot
+      };
+
+      document.getElementById('status').textContent =
+        `ナイスリリース！ (球速レベル: ${throwPower.toFixed(1)} / カーブ: ${(spin * 100).toFixed(0)}%)`;
+
+      if (conn && conn.open) {
+        conn.send(JSON.stringify(payload));
+      }
+    }
+
+    if (idFromUrl) {
+      document.getElementById('roomId').value = idFromUrl;
+    }
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      const pcId = document.getElementById('roomId').value.trim();
+      if (!pcId) return alert('接続IDを入力してください');
+
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        const res = await DeviceMotionEvent.requestPermission();
+        if (res !== 'granted') return alert('加速度センサーの許可が必要です');
+      }
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') return alert('傾きセンサーの許可が必要です');
+      }
+
+      document.getElementById('status').textContent = 'PCへ接続中...';
+      const peer = createBowlingPeer();
+
+      peer.on('open', () => {
+        conn = peer.connect(pcId);
+        conn.on('open', () => {
+          conn.send(JSON.stringify({ type: 'player_join', player: playerSlot }));
+          updateTurnUI(null);
+          document.getElementById('status').textContent = (playerSlot === 1)
+            ? 'P1接続完了！ 3フレーム / 10フレーム を選んで投球！'
+            : `プレイヤー${playerSlot} 接続完了！`;
+        });
+        conn.on('data', (msg) => {
+          try {
+            const parsed = typeof msg === 'string' ? JSON.parse(msg) : msg;
+            if (parsed && parsed.type === 'turn_state') {
+              updateTurnUI(parsed);
+            } else if (parsed && parsed.type === 'impact_vibrate') {
+              if (parsed.event === 'strike') vibrateMs([60, 30, 60, 30, 140]);
+              else if (parsed.event === 'spare') vibrateMs([50, 30, 90]);
+              else if (parsed.event === 'gutter') vibrateMs(120);
+              else vibrateMs(50);
+            }
+          } catch (_) {}
+        });
+        conn.on('close', () => {
+          document.getElementById('status').textContent = '接続が切れました';
+          document.getElementById('turnText').textContent = '切断中';
+        });
+      });
+
+      if (!sensorsBound) {
+        sensorsBound = true;
+
+        window.addEventListener('devicemotion', (e) => {
+          if (!isHolding || releaseSent || !e.acceleration) return;
+          const a = e.acceleration;
+          const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+          if (mag > maxAccel) maxAccel = mag;
+        });
+
+        window.addEventListener('deviceorientation', (e) => {
+          const a = e.alpha || 0, b = e.beta || 0, g = e.gamma || 0;
+          latestAlpha = a; latestBeta = b; latestGamma = g;
+          if (!isHolding || !R0 || !RPrev) return;
+
+          const now = performance.now();
+          const dt = Math.min(0.1, Math.max(0.004, (now - lastOrientTime) / 1000));
+          lastOrientTime = now;
+
+          const RCurr = orientationMatrix(a, b, g);
+          const dR = mulABt(RCurr, RPrev);
+          RPrev = RCurr;
+
+          let vx = 0.5 * (dR[2][1] - dR[1][2]);
+          let vy = 0.5 * (dR[0][2] - dR[2][0]);
+          let vz = 0.5 * (dR[1][0] - dR[0][1]);
+          const sinA = Math.hypot(vx, vy, vz);
+          const cosA = Math.max(-1, Math.min(1, 0.5 * (dR[0][0] + dR[1][1] + dR[2][2] - 1)));
+          const angDeg = Math.atan2(sinA, cosA) * 180 / Math.PI;
+          const scale = sinA > 1e-6 ? angDeg / sinA : 0;
+
+          // Underhand backswing increases pitch backward (or absolute swing magnitude)
+          const dThetaPitch = (vx * nSwing.x + vy * nSwing.y + vz * nSwing.z) * scale;
+          // Track signed swing angle; pulling phone down/back makes dThetaPitch negative or positive depending on hand grip,
+          // so we measure relative pitch change using RRel too.
+          const RRel = mulAtB(R0, RCurr);
+          const q = matrixToQuat(RRel);
+          let twistDeg = 2 * Math.atan2(q.y, q.w) * 180 / Math.PI;
+          while (twistDeg > 180) twistDeg -= 360;
+          while (twistDeg < -180) twistDeg += 360;
+          currentTwist = Math.max(-50, Math.min(50, twistDeg));
+
+          if (!releaseSent) {
+            const prev = swingAngle;
+            // Pitch backward moves -dThetaPitch positive in portrait orientation
+            const deltaBack = -dThetaPitch * 1.15;
+            swingAngle = Math.max(-90, Math.min(125, swingAngle + deltaBack));
+            if (swingAngle > peakBackswing) peakBackswing = swingAngle;
+
+            if (deltaBack < 0) {
+              const spd = Math.abs(deltaBack) / dt;
+              if (spd > maxForwardSpeed) maxForwardSpeed = spd;
+            }
+
+            if (peakBackswing >= 22 && prev > 4 && swingAngle <= 4) {
+              triggerThrowRelease();
+            }
+          }
+
+          sendMotion(false);
+        });
+      }
+    });
+
+    bowlBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      usingTouch = true;
+      startHold();
+    }, { passive: false });
+    bowlBtn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      endHold();
+    }, { passive: false });
+    bowlBtn.addEventListener('touchcancel', endHold);
+    bowlBtn.addEventListener('mousedown', () => { if (!usingTouch) startHold(); });
+    bowlBtn.addEventListener('mouseup', () => { if (!usingTouch) endHold(); });
+    bowlBtn.addEventListener('mouseleave', () => { if (!usingTouch) endHold(); });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      posSlider.value = '0';
+      posX = 0;
+      renderPosition();
+      dialAimDeg = 0;
+      lastDetentIndex = 0;
+      renderAimDial();
+      if (conn && conn.open) {
+        conn.send(JSON.stringify({ type: 'reset', player: playerSlot }));
+        document.getElementById('status').textContent = 'ゲームをリセットしました';
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (conn && conn.open) {
+        try {
+          conn.send(JSON.stringify({ type: 'player_leave', player: playerSlot }));
+          conn.close();
+        } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>

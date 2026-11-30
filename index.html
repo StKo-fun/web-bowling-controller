@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>スマホでボウリング、スマぼーる | web-bowling</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="peer-config.js"></script>
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #060914;
+      }
+      #unity-container,
+      #unity-container.unity-desktop,
+      #unity-container.unity-mobile {
+        position: fixed !important;
+        inset: 0 !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        transform: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #unity-fullscreen-container {
+        position: relative !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        overflow: hidden;
+        font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+      }
+      #unity-canvas {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+      }
+      #unity-footer {
+        display: none !important;
+      }
+      #fullscreen-toggle-btn {
+        position: absolute;
+        bottom: 14px;
+        right: 136px;
+        z-index: 1005;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1.5px solid rgba(64, 196, 255, 0.55);
+        background: rgba(8, 16, 36, 0.88);
+        color: #80e5ff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        backdrop-filter: blur(4px);
+      }
+      #audio-toggle-btn {
+        position: absolute;
+        bottom: 14px;
+        right: 14px;
+        z-index: 1005;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1.5px solid rgba(64, 196, 255, 0.55);
+        background: rgba(8, 16, 36, 0.88);
+        color: #80e5ff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        backdrop-filter: blur(4px);
+      }
+
+      /* Multi-Player 2x2 QR Lobby Card */
+      #qr-lobby-panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        z-index: 999;
+        width: 276px;
+        background: linear-gradient(155deg, rgba(10, 19, 42, 0.92), rgba(6, 11, 24, 0.95));
+        border: 2px solid #26e0ff;
+        border-radius: 14px;
+        padding: 9px 10px 10px;
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 16px rgba(38, 224, 255, 0.32);
+        backdrop-filter: blur(6px);
+        pointer-events: auto;
+        animation: neonBorderGlow 2.4s ease-in-out infinite;
+      }
+      @keyframes neonBorderGlow {
+        0%, 100% {
+          border-color: rgba(38, 224, 255, 0.72);
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.50), 0 0 10px rgba(38, 224, 255, 0.25);
+        }
+        50% {
+          border-color: #80f0ff;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.54), 0 0 24px rgba(38, 224, 255, 0.72);
+        }
+      }
+      .qr-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        color: #80e5ff;
+        margin-bottom: 7px;
+      }
+      .qr-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #00e676;
+        box-shadow: 0 0 8px #69f0ae;
+        animation: qrPulse 1.5s ease-in-out infinite;
+      }
+      @keyframes qrPulse {
+        0%, 100% { transform: scale(0.9); opacity: 0.75; }
+        50% { transform: scale(1.25); opacity: 1; }
+      }
+      #qr-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 7px;
+      }
+      .qr-slot {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        padding: 5px;
+        text-align: center;
+      }
+      .qr-slot.connected {
+        background: rgba(0, 176, 255, 0.22);
+        border-color: #40c4ff;
+      }
+      .qr-slot-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 800;
+        margin-bottom: 4px;
+      }
+      .p-dot {
+        padding: 1px 6px;
+        border-radius: 999px;
+        color: #fff;
+        font-weight: 900;
+      }
+      .p-col-1 { background: #1976d2; }
+      .p-col-2 { background: #d84315; }
+      .p-col-3 { background: #f9a825; color: #1a1200; }
+      .p-col-4 { background: #7b1fa2; }
+      .qr-slot-state {
+        font-size: 9px;
+        color: #b0bec5;
+      }
+      .qr-slot.connected .qr-slot-state {
+        color: #80e5ff;
+      }
+      .qr-code-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 104px;
+        height: 104px;
+        margin: 0 auto;
+        padding: 6px;
+        background: #ffffff;
+        border-radius: 8px;
+        box-sizing: border-box;
+      }
+      .qr-slot.connected .qr-code-box {
+        opacity: 0.28;
+      }
+      .qr-code-box img, .qr-code-box canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        image-rendering: pixelated;
+      }
+      .qr-card-caption {
+        margin-top: 6px;
+        font-size: 10px;
+        color: #b3e5fc;
+        font-weight: 600;
+        text-align: center;
+      }
+      #lobby-mode-pill {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(255, 213, 79, 0.18);
+        border: 1px solid rgba(255, 213, 79, 0.65);
+        color: #ffe082;
+        font-size: 10px;
+        font-weight: 800;
+      }
+
+      /* Toast & Big Strike/Spare Banner */
+      #connect-toast {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1002;
+        padding: 7px 16px;
+        border-radius: 999px;
+        background: rgba(10, 22, 48, 0.92);
+        border: 1.5px solid #40c4ff;
+        color: #e1f5fe;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        display: none;
+        pointer-events: none;
+      }
+
+      #bowling-banner {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.95);
+        z-index: 1001;
+        padding: 14px 32px;
+        border-radius: 18px;
+        font-size: 32px;
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        color: #fff;
+        background: linear-gradient(135deg, rgba(13, 30, 66, 0.94), rgba(6, 14, 34, 0.96));
+        border: 2.5px solid #40c4ff;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 28px rgba(38, 224, 255, 0.45);
+        display: none;
+        pointer-events: none;
+        text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+      }
+      #bowling-banner.banner-strike {
+        border-color: #ffd54f;
+        color: #ffe082;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 0 36px rgba(255, 213, 79, 0.72);
+      }
+      #bowling-banner.banner-spare {
+        border-color: #69f0ae;
+        color: #b9f6ca;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 0 30px rgba(105, 240, 174, 0.6);
+      }
+      #bowling-banner.banner-gutter {
+        border-color: #ff5252;
+        color: #ffcdd2;
+      }
+
+      /* Top Scoreboard HUD */
+      #bowling-hud-top {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 998;
+        max-width: calc(100vw - 24px);
+        background: linear-gradient(160deg, rgba(8, 16, 36, 0.90), rgba(5, 10, 22, 0.94));
+        border: 1.5px solid rgba(64, 196, 255, 0.52);
+        border-radius: 14px;
+        padding: 10px 12px;
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+        backdrop-filter: blur(5px);
+        pointer-events: none;
+      }
+      .hud-meta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 7px;
+        margin-bottom: 7px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 12px;
+        font-weight: 800;
+      }
+      .hud-frame-badge {
+        background: linear-gradient(135deg, #0091ea, #00b8d4);
+        padding: 3px 9px;
+        border-radius: 7px;
+        color: #fff;
+        letter-spacing: 0.04em;
+      }
+      .hud-pins-badge {
+        background: rgba(255, 213, 79, 0.18);
+        border: 1px solid rgba(255, 213, 79, 0.55);
+        color: #ffe082;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      #scoreboard-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sb-player-row {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        padding: 4px 6px;
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+      }
+      .sb-player-row.active {
+        background: rgba(0, 176, 255, 0.18);
+        border-color: #ffe082;
+        box-shadow: 0 0 10px rgba(255, 224, 130, 0.25);
+      }
+      .sb-p-label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .sb-frames {
+        display: flex;
+        gap: 3px;
+      }
+      .sb-frame {
+        width: 40px;
+        border-radius: 5px;
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+        text-align: center;
+      }
+      .sb-frame.last-frame {
+        width: 54px;
+      }
+      .sb-frame-rolls {
+        display: flex;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 10px;
+        font-weight: 800;
+        height: 16px;
+        line-height: 16px;
+      }
+      .sb-roll-cell {
+        flex: 1;
+        border-right: 1px solid rgba(255, 255, 255, 0.10);
+      }
+      .sb-roll-cell:last-child {
+        border-right: none;
+      }
+      .sb-roll-strike { color: #ffe082; }
+      .sb-roll-spare { color: #69f0ae; }
+      .sb-frame-cum {
+        font-size: 11px;
+        font-weight: 800;
+        color: #e1f5fe;
+        height: 18px;
+        line-height: 18px;
+      }
+      .sb-total {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        font-size: 16px;
+        font-weight: 900;
+        color: #ffe082;
+        padding-left: 4px;
+      }
+
+      /* Bottom-Left Stance / Aim Status Card */
+      #bowling-hud-bottom {
+        position: absolute;
+        bottom: 14px;
+        left: 14px;
+        z-index: 998;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        background: linear-gradient(160deg, rgba(8, 16, 36, 0.90), rgba(5, 10, 22, 0.94));
+        border: 1.5px solid rgba(64, 196, 255, 0.45);
+        border-radius: 12px;
+        padding: 8px 14px;
+        color: #e1f5fe;
+        font-size: 12px;
+        font-weight: 700;
+        pointer-events: none;
+      }
+      .stance-val {
+        color: #ffe082;
+        font-weight: 900;
+      }
+
+      /* Title Screen Overlay */
+      #title-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 995;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-left: 296px;
+        padding-right: 24px;
+        background: radial-gradient(circle at 62% 45%, rgba(10, 20, 48, 0.42), rgba(5, 8, 18, 0.80));
+        backdrop-filter: blur(2.5px);
+        box-sizing: border-box;
+        pointer-events: auto;
+      }
+      .title-card {
+        position: relative;
+        overflow: hidden;
+        max-width: 520px;
+        text-align: center;
+        padding: 26px 28px 24px;
+        border-radius: 22px;
+        background: linear-gradient(160deg, rgba(10, 20, 46, 0.92), rgba(6, 12, 26, 0.96));
+        border: 2.5px solid #26e0ff;
+        color: #fff;
+        animation: neonBorderGlow 2.4s ease-in-out infinite;
+      }
+      .title-kicker {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(38, 224, 255, 0.16);
+        border: 1.5px solid #26e0ff;
+        color: #80f0ff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        margin-bottom: 10px;
+      }
+      .title-main {
+        font-size: 31px;
+        line-height: 1.24;
+        font-weight: 900;
+        background: linear-gradient(180deg, #ffffff 15%, #b3e5fc 60%, #40c4ff 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin: 0 0 10px;
+      }
+      .title-sub {
+        font-size: 13px;
+        color: #cfe8ff;
+        margin-bottom: 16px;
+        line-height: 1.55;
+      }
+      .title-wait-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: 999px;
+        background: rgba(0, 145, 234, 0.28);
+        border: 1.5px solid #40c4ff;
+        color: #e1f5fe;
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 16px;
+      }
+      .title-quick-row {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      .title-mode-btn {
+        padding: 10px 20px;
+        border-radius: 12px;
+        border: 2px solid #ffd54f;
+        background: linear-gradient(145deg, #0091ea, #01579b);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .title-mode-btn:hover {
+        filter: brightness(1.16);
+      }
+
+      /* Final Result Modal */
+      #bowling-goal-overlay {
+        display: none;
+        position: absolute;
+        inset: 0;
+        background: rgba(4, 8, 18, 0.62);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+      }
+      .goal-modal {
+        background: linear-gradient(170deg, rgba(12, 24, 52, 0.96), rgba(6, 12, 26, 0.98));
+        color: #fff;
+        padding: 26px 36px;
+        border-radius: 18px;
+        text-align: center;
+        border: 2px solid #ffd54f;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+      }
+      #hud-goal-title {
+        font-size: 28px;
+        font-weight: 900;
+        color: #ffe082;
+      }
+      #hud-goal-detail {
+        font-size: 15px;
+        font-weight: 700;
+        margin-top: 8px;
+        color: #b3e5fc;
+      }
+      #hud-ranking-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 14px;
+        min-width: 300px;
+      }
+      .rank-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .rank-row.rank-1 {
+        background: linear-gradient(135deg, rgba(255, 213, 79, 0.28), rgba(255, 179, 0, 0.16));
+        border-color: #ffd54f;
+      }
+      .rank-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #hud-play-again-btn {
+        margin-top: 18px;
+        padding: 10px 28px;
+        font-size: 15px;
+        font-weight: 800;
+        border: 1.5px solid #ffe082;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #0091ea, #00b8d4);
+        color: #fff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" width="960" height="600" tabindex="-1"></canvas>
+        <div id="unity-loading-container">
+          <div id="unity-loading-bar">
+            <div id="unity-logo"></div>
+            <div id="unity-progress-bar-empty">
+              <div id="unity-progress-bar-full"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="qr-lobby-panel">
+          <div class="qr-card-header">
+            <span class="qr-pulse-dot"></span>
+            <span>プレイヤー参加 (最大4人)</span>
+            <span id="lobby-mode-pill">3フレーム</span>
+          </div>
+          <div id="qr-grid">
+            <div class="qr-slot" id="qr-slot-1">
+              <div class="qr-slot-head"><span class="p-dot p-col-1">P1</span><span class="qr-slot-state" id="qr-state-1">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-1"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-2">
+              <div class="qr-slot-head"><span class="p-dot p-col-2">P2</span><span class="qr-slot-state" id="qr-state-2">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-2"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-3">
+              <div class="qr-slot-head"><span class="p-dot p-col-3">P3</span><span class="qr-slot-state" id="qr-state-3">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-3"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-4">
+              <div class="qr-slot-head"><span class="p-dot p-col-4">P4</span><span class="qr-slot-state" id="qr-state-4">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-4"></div>
+            </div>
+          </div>
+          <div class="qr-card-caption">P1が3/10フレーム選択・投球で確定</div>
+        </div>
+
+        <div id="connect-toast"></div>
+        <div id="bowling-banner"></div>
+
+        <button id="fullscreen-toggle-btn" title="OS全画面 ON/OFF">⛶ 全画面</button>
+        <button id="audio-toggle-btn" title="効果音 ON/OFF">🔊 サウンド ON</button>
+
+        <div id="title-overlay">
+          <div class="title-card">
+            <div class="title-kicker">🎳 SMARTPHONE MOTION BOWLING</div>
+            <h1 class="title-main">スマホでボウリング、<br>スマぼーる</h1>
+            <div class="title-sub">左のQRコードからスマホを接続（最大4人）して、<br>スイングしてストライクを狙おう！</div>
+            <div class="title-wait-pill">📱 P1のスマホで 3フレーム / 10フレーム を選んでスタート</div>
+            <div class="title-quick-row">
+              <button class="title-mode-btn" id="title-btn-3">3フレームで開始</button>
+              <button class="title-mode-btn" id="title-btn-10">10フレームで開始</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="bowling-hud-top" style="display:none;">
+          <div class="hud-meta-bar">
+            <span class="hud-frame-badge" id="hud-frame-badge">FRAME 1/3</span>
+            <span id="hud-active-player" class="p-dot p-col-1">P1 1投目</span>
+            <span class="hud-pins-badge" id="hud-pins-left">残り 10本</span>
+          </div>
+          <div id="scoreboard-rows"></div>
+        </div>
+
+        <div id="bowling-hud-bottom" style="display:none;">
+          <span>立ち位置: <span id="hud-pos-val" class="stance-val">中央 0 cm</span></span>
+          <span>狙い: <span id="hud-aim-val" class="stance-val">0°</span></span>
+        </div>
+
+        <div id="bowling-goal-overlay">
+          <div class="goal-modal">
+            <div id="hud-goal-title">ゲーム終了！</div>
+            <div id="hud-goal-detail"></div>
+            <div id="hud-ranking-list"></div>
+            <button id="hud-play-again-btn">もう一度プレイ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const fullscreenContainer = document.querySelector("#unity-fullscreen-container");
+
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/web-bowling-controller.loader.js";
+      const config = {
+        arguments: [],
+        dataUrl: buildUrl + "/web-bowling-controller.data.unityweb",
+        frameworkUrl: buildUrl + "/web-bowling-controller.framework.js.unityweb",
+        codeUrl: buildUrl + "/web-bowling-controller.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        fullscreenElementID: "unity-fullscreen-container",
+        companyName: "DefaultCompany",
+        productName: "web-bowling",
+        productVersion: "0.1.0",
+      };
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        const meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        document.getElementsByTagName('head')[0].appendChild(meta);
+        document.querySelector("#unity-container").className = "unity-mobile";
+        canvas.className = "unity-mobile";
+      } else {
+        fullscreenContainer.style.width = "100vw";
+        fullscreenContainer.style.height = "100vh";
+      }
+
+      const script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        const loadingContainer = document.querySelector("#unity-loading-container");
+        const progressBarFull = document.querySelector("#unity-progress-bar-full");
+        createUnityInstance(canvas, config, (progress) => {
+          if (progress < 1) {
+            loadingContainer.style.display = "block";
+            progressBarFull.style.width = (100 * progress) + "%";
+          } else {
+            loadingContainer.style.display = "none";
+          }
+        }).then((unityInstance) => {
+          loadingContainer.style.display = "none";
+          window.unityInstance = unityInstance;
+        }).catch((message) => {
+          alert(message);
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+
+    <script>
+      const lobbyPanel = document.getElementById('qr-lobby-panel');
+      const titleOverlay = document.getElementById('title-overlay');
+      const hudTopEl = document.getElementById('bowling-hud-top');
+      const hudBottomEl = document.getElementById('bowling-hud-bottom');
+      const toastEl = document.getElementById('connect-toast');
+      const bannerEl = document.getElementById('bowling-banner');
+      const fullscreenToggleBtn = document.getElementById('fullscreen-toggle-btn');
+      const audioToggleBtn = document.getElementById('audio-toggle-btn');
+
+      let audioMuted = false;
+      let audioCtx = null;
+      let toastTimer = null;
+      let lastTurnSignature = '';
+      let latestTurnState = {
+        type: 'turn_state',
+        gameStarted: false,
+        gameOver: false,
+        totalFrames: 3,
+        currentFrame: 1,
+        currentRoll: 1,
+        activePlayer: 1,
+        participatingPlayers: [1]
+      };
+      const playerConns = new Map();
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function tryEnterFullscreen() {
+        if (document.fullscreenElement) return;
+        const el = document.getElementById('unity-fullscreen-container') || document.documentElement;
+        try {
+          if (el && el.requestFullscreen) {
+            const p = el.requestFullscreen();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      document.addEventListener('fullscreenchange', () => {
+        fullscreenToggleBtn.textContent = document.fullscreenElement ? '✕ 全画面解除' : '⛶ 全画面';
+      });
+      fullscreenToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.fullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        } else {
+          tryEnterFullscreen();
+        }
+      });
+
+      audioToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audioMuted = !audioMuted;
+        audioToggleBtn.textContent = audioMuted ? '🔇 ミュート' : '🔊 サウンド ON';
+      });
+
+      window.addEventListener('pointerdown', () => ensureAudioContext(), { passive: true });
+
+      window.playBowlingSfx = function(eventName) {
+        if (!eventName) return;
+
+        if (eventName === 'strike' || eventName === 'spare' || eventName === 'gutter') {
+          const targetSlot = latestTurnState.activePlayer || 1;
+          const vibPayload = JSON.stringify({ type: 'impact_vibrate', event: eventName });
+          playerConns.forEach((slot, conn) => {
+            if (conn && conn.open && slot === targetSlot) {
+              try { conn.send(vibPayload); } catch (_) {}
+            }
+          });
+        }
+
+        if (audioMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, startOff, dur, type, gainPeak, endFreq) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now + startOff);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + startOff + dur);
+          gain.gain.setValueAtTime(0.0001, now + startOff);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + startOff + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOff);
+          osc.stop(now + startOff + dur + 0.02);
+        };
+
+        const playNoise = (startOff, dur, filterType, freqStart, freqEnd, q, gainPeak) => {
+          const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = filterType || 'bandpass';
+          flt.Q.value = q || 1.2;
+          flt.frequency.setValueAtTime(freqStart, now + startOff);
+          if (freqEnd) flt.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + startOff + dur);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now + startOff);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + startOff + Math.min(0.03, dur * 0.2));
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
+          src.connect(flt);
+          flt.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now + startOff);
+          src.stop(now + startOff + dur + 0.02);
+        };
+
+        if (eventName === 'player_join') {
+          playTone(523.25, 0.00, 0.16, 'triangle', 0.18);
+          playTone(783.99, 0.08, 0.24, 'triangle', 0.20);
+          playTone(1046.5, 0.16, 0.30, 'sine', 0.14);
+        } else if (eventName === 'start_game') {
+          playTone(523.25, 0.00, 0.16, 'triangle', 0.18);
+          playTone(659.25, 0.08, 0.18, 'triangle', 0.18);
+          playTone(783.99, 0.16, 0.22, 'triangle', 0.20);
+          playTone(1046.5, 0.24, 0.40, 'sine', 0.22);
+        } else if (eventName === 'ball_roll') {
+          playNoise(0.0, 1.35, 'lowpass', 240, 140, 1.1, 0.22);
+          playTone(76, 0.0, 1.1, 'triangle', 0.08, 52);
+        } else if (eventName === 'pin_hit') {
+          playNoise(0.0, 0.08, 'bandpass', 1700, 950, 2.0, 0.28);
+          playTone(740, 0.0, 0.09, 'triangle', 0.18, 480);
+        } else if (eventName === 'pin_hit_hard') {
+          playNoise(0.0, 0.16, 'bandpass', 2200, 850, 1.5, 0.40);
+          playTone(860, 0.0, 0.11, 'triangle', 0.25, 520);
+          playTone(1380, 0.03, 0.12, 'sine', 0.16, 980);
+        } else if (eventName === 'strike') {
+          playTone(523.25, 0.00, 0.18, 'triangle', 0.24);
+          playTone(659.25, 0.09, 0.18, 'triangle', 0.24);
+          playTone(783.99, 0.18, 0.22, 'triangle', 0.26);
+          playTone(1046.5, 0.27, 0.55, 'sine', 0.30);
+          playTone(1318.5, 0.27, 0.55, 'sine', 0.18);
+          playNoise(0.20, 1.1, 'bandpass', 1300, 900, 0.7, 0.14);
+        } else if (eventName === 'spare') {
+          playTone(587.33, 0.00, 0.18, 'triangle', 0.20);
+          playTone(880.00, 0.10, 0.36, 'sine', 0.24);
+          playNoise(0.15, 0.65, 'bandpass', 1200, 850, 0.8, 0.10);
+        } else if (eventName === 'gutter') {
+          playTone(420, 0.00, 0.18, 'sawtooth', 0.11, 210);
+          playTone(210, 0.18, 0.28, 'triangle', 0.14, 95);
+        } else if (eventName === 'game_over') {
+          playTone(523.25, 0.00, 0.20, 'triangle', 0.22);
+          playTone(659.25, 0.12, 0.20, 'triangle', 0.22);
+          playTone(783.99, 0.24, 0.22, 'triangle', 0.24);
+          playTone(1046.5, 0.36, 0.65, 'sine', 0.28);
+        }
+      };
+
+      document.getElementById('title-btn-3').addEventListener('click', () => {
+        ensureAudioContext();
+        if (window.unityInstance) window.unityInstance.SendMessage('BowlingManager', 'OnModeSelectedFromWeb', '3');
+      });
+      document.getElementById('title-btn-10').addEventListener('click', () => {
+        ensureAudioContext();
+        if (window.unityInstance) window.unityInstance.SendMessage('BowlingManager', 'OnModeSelectedFromWeb', '10');
+      });
+      document.getElementById('hud-play-again-btn').addEventListener('click', () => {
+        if (window.unityInstance) window.unityInstance.SendMessage('BowlingManager', 'OnResetClicked', '');
+      });
+
+      function showToast(msg) {
+        if (!msg) return;
+        toastEl.textContent = msg;
+        toastEl.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 2800);
+      }
+
+      function setSlotVisual(playerNum, isConnected) {
+        const slotEl = document.getElementById('qr-slot-' + playerNum);
+        const stateEl = document.getElementById('qr-state-' + playerNum);
+        if (!slotEl || !stateEl) return;
+        slotEl.classList.toggle('connected', isConnected);
+        stateEl.textContent = isConnected ? '✓ 接続済' : '待機中';
+      }
+
+      function broadcastTurnState() {
+        const payload = JSON.stringify(latestTurnState);
+        playerConns.forEach((_, conn) => {
+          if (conn && conn.open) {
+            try { conn.send(payload); } catch (_) {}
+          }
+        });
+      }
+
+      function rollClass(val) {
+        if (val === 'X') return 'sb-roll-strike';
+        if (val === '/') return 'sb-roll-spare';
+        return '';
+      }
+
+      window.updateBowlingHud = function(state) {
+        if (!state) return;
+
+        const modeSelected = !!state.modeSelected;
+        titleOverlay.style.display = modeSelected ? 'none' : 'flex';
+        hudTopEl.style.display = modeSelected ? 'block' : 'none';
+        hudBottomEl.style.display = modeSelected ? 'flex' : 'none';
+        lobbyPanel.style.display = state.gameStarted ? 'none' : 'block';
+
+        const totalFrames = state.totalFrames || 3;
+        document.getElementById('lobby-mode-pill').textContent = `${totalFrames}フレーム`;
+        document.getElementById('hud-frame-badge').textContent = `FRAME ${state.currentFrame || 1}/${totalFrames}`;
+        const activeP = state.activePlayer || 1;
+        const activeBadge = document.getElementById('hud-active-player');
+        activeBadge.textContent = `P${activeP} ${state.currentRoll || 1}投目`;
+        activeBadge.className = 'p-dot p-col-' + activeP;
+        document.getElementById('hud-pins-left').textContent = `残り ${state.standingPins ?? 10}本`;
+
+        const cm = Math.round((state.posX || 0) * 100);
+        document.getElementById('hud-pos-val').textContent = cm === 0 ? '中央 0 cm' : (cm > 0 ? `右 +${cm} cm` : `左 ${cm} cm`);
+        const aimR = Math.round(state.aimDeg || 0);
+        document.getElementById('hud-aim-val').textContent = aimR === 0 ? '0°' : (aimR > 0 ? `右 +${aimR}°` : `左 ${aimR}°`);
+
+        // Render Scoreboard Rows
+        const players = Array.isArray(state.players) ? state.players : [];
+        const participating = players.filter((p) => p.participating);
+        const rowsEl = document.getElementById('scoreboard-rows');
+        rowsEl.innerHTML = '';
+
+        participating.forEach((p) => {
+          const row = document.createElement('div');
+          row.className = 'sb-player-row' + (p.playerNumber === activeP && !state.gameOver ? ' active' : '');
+
+          let framesHtml = '<div class="sb-frames">';
+          const frames = Array.isArray(p.frames) ? p.frames : [];
+          frames.forEach((f, idx) => {
+            const isLast = (idx === frames.length - 1);
+            framesHtml += `<div class="sb-frame${isLast ? ' last-frame' : ''}">`;
+            framesHtml += `<div class="sb-frame-rolls">`;
+            framesHtml += `<span class="sb-roll-cell ${rollClass(f.r1)}">${f.r1 || ''}</span>`;
+            framesHtml += `<span class="sb-roll-cell ${rollClass(f.r2)}">${f.r2 || ''}</span>`;
+            if (isLast) {
+              framesHtml += `<span class="sb-roll-cell ${rollClass(f.r3)}">${f.r3 || ''}</span>`;
+            }
+            framesHtml += `</div>`;
+            framesHtml += `<div class="sb-frame-cum">${f.cumulative || ''}</div>`;
+            framesHtml += `</div>`;
+          });
+          framesHtml += '</div>';
+
+          row.innerHTML = `
+            <div class="sb-p-label"><span class="p-dot p-col-${p.playerNumber}">P${p.playerNumber}</span></div>
+            ${framesHtml}
+            <div class="sb-total">${p.totalScore ?? 0}</div>
+          `;
+          rowsEl.appendChild(row);
+        });
+
+        // Banner
+        if (state.bannerToast) {
+          bannerEl.textContent = state.bannerToast;
+          bannerEl.className = '';
+          if (state.bannerType === 'strike') bannerEl.classList.add('banner-strike');
+          else if (state.bannerType === 'spare') bannerEl.classList.add('banner-spare');
+          else if (state.bannerType === 'gutter') bannerEl.classList.add('banner-gutter');
+          bannerEl.style.display = 'block';
+        } else {
+          bannerEl.style.display = 'none';
+        }
+
+        // Sync turn_state to smartphones
+        const partNums = participating.map((p) => p.playerNumber);
+        const sig = `${!!state.gameStarted}|${!!state.gameOver}|${totalFrames}|${state.currentFrame}|${state.currentRoll}|${activeP}|${partNums.join(',')}`;
+        if (sig !== lastTurnSignature) {
+          lastTurnSignature = sig;
+          latestTurnState = {
+            type: 'turn_state',
+            gameStarted: !!state.gameStarted,
+            gameOver: !!state.gameOver,
+            totalFrames: totalFrames,
+            currentFrame: state.currentFrame || 1,
+            currentRoll: state.currentRoll || 1,
+            activePlayer: activeP,
+            participatingPlayers: partNums.length ? partNums : [1]
+          };
+          broadcastTurnState();
+        }
+
+        // Game Over Modal
+        const goalOverlay = document.getElementById('bowling-goal-overlay');
+        if (state.gameOver) {
+          document.getElementById('hud-goal-title').textContent = state.resultTitle || 'ゲーム終了！';
+          document.getElementById('hud-goal-detail').textContent = state.resultDetail || '';
+          const rankingEl = document.getElementById('hud-ranking-list');
+          rankingEl.innerHTML = '';
+          const sorted = [...participating].sort((a, b) => (a.rank - b.rank) || (a.playerNumber - b.playerNumber));
+          const medals = ['🥇', '🥈', '🥉', '4位'];
+          sorted.forEach((p) => {
+            const rRow = document.createElement('div');
+            rRow.className = 'rank-row' + (p.rank === 1 ? ' rank-1' : '');
+            const medal = medals[Math.min(3, Math.max(0, (p.rank || 1) - 1))];
+            rRow.innerHTML = `
+              <span class="rank-left"><span>${medal} ${p.rank}位</span><span class="p-dot p-col-${p.playerNumber}">P${p.playerNumber}</span></span>
+              <span>${p.totalScore} pts (X:${p.strikes} /:${p.spares})</span>
+            `;
+            rankingEl.appendChild(rRow);
+          });
+          goalOverlay.style.display = 'flex';
+        } else {
+          goalOverlay.style.display = 'none';
+        }
+      };
+
+      function makeShortPeerId() {
+        const chars = '23456789abcdefghjkmnpqrstuvwxyz';
+        let s = 'b';
+        for (let i = 0; i < 5; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+        return s;
+      }
+
+      function renderLobbyQRCodes(id) {
+        for (let p = 1; p <= 4; p++) {
+          const qrContainer = document.getElementById('qrcode-' + p);
+          if (!qrContainer) continue;
+          qrContainer.innerHTML = '';
+          const controllerUrl = new URL('controller.html', window.location.href);
+          controllerUrl.searchParams.set('i', id);
+          controllerUrl.searchParams.set('p', String(p));
+          new QRCode(qrContainer, {
+            text: controllerUrl.toString(),
+            width: 92,
+            height: 92,
+            correctLevel: QRCode.CorrectLevel.L
+          });
+        }
+      }
+
+      function handlePeerConnection(conn) {
+        const registerPlayer = (pNum) => {
+          const slot = Math.max(1, Math.min(4, parseInt(pNum, 10) || 1));
+          const prev = playerConns.get(conn);
+          playerConns.set(conn, slot);
+          setSlotVisual(slot, true);
+          if (prev !== slot) {
+            showToast(`プレイヤー${slot} が接続しました`);
+            window.playBowlingSfx('player_join');
+          }
+          if (conn.open) {
+            try { conn.send(JSON.stringify(latestTurnState)); } catch (_) {}
+          }
+        };
+
+        const markDisconnected = () => {
+          if (!playerConns.has(conn)) return;
+          const slot = playerConns.get(conn);
+          playerConns.delete(conn);
+          let stillUsed = false;
+          playerConns.forEach((v) => { if (v === slot) stillUsed = true; });
+          if (!stillUsed) {
+            setSlotVisual(slot, false);
+            if (window.unityInstance) {
+              window.unityInstance.SendMessage('BowlingManager', 'OnControllerMessage', JSON.stringify({ type: 'player_leave', player: slot }));
+            }
+          }
+        };
+
+        conn.on('data', (data) => {
+          let parsed = data;
+          if (typeof data === 'string') {
+            try { parsed = JSON.parse(data); } catch (_) { parsed = null; }
+          }
+          if (parsed && parsed.player) registerPlayer(parsed.player);
+          if (window.unityInstance) {
+            const payload = typeof data === 'string' ? data : JSON.stringify(data);
+            window.unityInstance.SendMessage('BowlingManager', 'OnControllerMessage', payload);
+          }
+        });
+        conn.on('close', markDisconnected);
+        conn.on('error', markDisconnected);
+
+        if (conn.peerConnection) {
+          conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+            const st = conn.peerConnection.iceConnectionState;
+            if (st === 'disconnected' || st === 'failed' || st === 'closed') markDisconnected();
+          });
+        }
+      }
+
+      function initPeer(attempt) {
+        const customId = attempt < 5 ? makeShortPeerId() : undefined;
+        const pInst = createBowlingPeer(customId);
+        let opened = false;
+        pInst.on('open', (id) => {
+          opened = true;
+          renderLobbyQRCodes(id);
+        });
+        pInst.on('connection', handlePeerConnection);
+        pInst.on('error', (err) => {
+          if (!opened && err && err.type === 'unavailable-id' && attempt < 5) {
+            try { pInst.destroy(); } catch (_) {}
+            initPeer(attempt + 1);
+          }
+        });
+      }
+
+      initPeer(0);
+    </script>
+  </body>
+</html>
